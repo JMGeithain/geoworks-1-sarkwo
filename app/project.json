@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "name": "sarkwo",
+  "kind": "application",
+  "backend": "ensemble12",
+  "cpu": "8086",
+  "long_name": "Sarkwo",
+  "token": "SRKW",
+  "sources": [
+    {
+      "language": "nasm",
+      "path": "sarkwo.nasm"
+    }
+  ],
+  "view": {
+    "width": 640,
+    "height": 360
+  },
+  "native_runtime_tested": false
+}
