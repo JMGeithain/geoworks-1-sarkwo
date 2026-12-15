@@ -6,11 +6,11 @@
 ;
 ; Rules (after the iPad puzzle game SARKWO): a track of straight lines with
 ; junctions and dead ends. Coloured balls sit on the track, small dots of the
-; same colours mark their targets. A ball rolls along the track to any point
-; it can reach without passing another ball. Goal: every ball on its own dot.
-; A move is counted when a different ball than the last one starts rolling,
-; so the moves of the same ball in a row count once. The 80 levels come from
-; tools/gen_levels.py (app/levels.inc) with their minimal number of moves.
+; same colours mark their targets. A push in one direction moves ALL balls at
+; the same time, each as far as it can (details at push_dir and in
+; tools/rules.py). Goal: every ball on its own dot; every push that moves
+; something is one move. The 80 levels come from tools/gen_levels.py
+; (app/levels.inc) with their minimal number of pushes.
 ;
 ; Built on GeoArrows 1.2 (JMGeithain/geoworks-1-geoarrows): info dialog,
 ; help window, menus, toolbar and progress file come from there
@@ -42,7 +42,10 @@
 %define MAXN MAXW*MAXH
 %define MAXB 5
 %define MAXPITCH 48
-%define UMAX 120                    ; undo entries (3 bytes each)
+%define UMAX 60                     ; undo entries (MAXB bytes each)
+%define PADC 28                     ; arrow pad in the panel
+%define PADX PX+80
+%define PADY OY+204
 %define NLEVELS 80                  ; app/levels.inc checks it
 %define SAVELEN 6+NLEVELS
 
@@ -338,16 +341,16 @@ info_tab:
  db 'Sarkwo',0
  db 12
  dw 24
- db 'Version 1.0',0
+ db 'Version 1.1',0
  db 1
  dw 46
 %ifdef LANG_EN
  db 10
  dw 126
- db 'Puzzle game: roll every ball',0
+ db 'Puzzle game: push all balls',0
  db 10
  dw 140
- db 'onto the dot of its colour',0
+ db 'onto the dots of their colours',0
  db 10
  dw 154
  db 'After SARKWO for the iPad, own code',0
@@ -357,10 +360,10 @@ info_tab:
 %else
  db 10
  dw 126
- db 'Denkspiel: jede Kugel auf den',0
+ db 'Denkspiel: alle Kugeln auf die',0
  db 10
  dw 140
- db 'Punkt ihrer Farbe rollen',0
+ db 'Punkte ihrer Farbe schieben',0
  db 10
  dw 154
  db 'Nach SARKWO f',0x9F,'rs iPad, eigener Code',0
@@ -385,7 +388,7 @@ info_tab:
 %endif
  db 10
  dw 242
- db 'Build: 20261214-SRKW1',0
+ db 'Build: 20261215-SRKW2',0
  db 0
 
 ; ---------------------------------------------------------------- menus
@@ -476,39 +479,25 @@ vis_kbd_char:
  jnz .pass
  cmp ch,0xff
  jne .ascii
- cmp cl,0x90
+ cmp cl,0x90                     ; VC_UP
  je .up
- cmp cl,0x91
+ cmp cl,0x91                     ; VC_DOWN
  je .down
- cmp cl,0x92
+ cmp cl,0x92                     ; VC_RIGHT
  je .right
- cmp cl,0x93
+ cmp cl,0x93                     ; VC_LEFT
  je .left
- cmp cl,0x89                     ; Tab
- je .tab
- cmp cl,0x8d                     ; Enter
+ cmp cl,0x8d                     ; VC_ENTER
  je .fire
- cmp cl,0x88                     ; Backspace
+ cmp cl,0x88                     ; VC_BACKSPACE
  je .undo
  jmp .pass
 .ascii:
  mov al,cl
- cmp al,9
- je .tab
  cmp al,' '
  je .fire
  cmp al,13
  je .fire
- cmp al,'1'
- jb .letter
- cmp al,'5'
- ja .letter
- sub al,'1'
- cmp al,[cs:nballs]
- jae .eaten
- call select_ball
- jmp .eaten
-.letter:
  or al,0x20
  cmp al,'r'
  je .restart
@@ -531,22 +520,11 @@ vis_kbd_char:
 .left:
  mov al,2
 .dir:
- call key_step
- jmp .eaten
-.tab:
- cmp byte [cs:won],0
- jne .eaten
- mov al,[cs:sel]
- inc al
- cmp al,[cs:nballs]
- jb .tabsel
- xor al,al
-.tabsel:
- call select_ball
+ call push_dir
  jmp .eaten
 .fire:
  cmp byte [cs:won],0
- je .tab                         ; Space/Enter while playing: next ball
+ je .eaten
  call click_won
  jmp .eaten
 .undo:
@@ -576,7 +554,9 @@ vis_kbd_char:
  mov ax,0x007b
  jmp vis_super
 
-; Left button: select a ball or roll the selected ball to the point.
+; Left button. On the arrow pad in the panel: push that way. On the board:
+; push towards the side of the click, seen from the middle of the track
+; (the larger of the horizontal and vertical distance decides).
 vis_start_select:
  VIS_ENTER
  cmp byte [cs:won],0
@@ -584,30 +564,69 @@ vis_start_select:
  call click_won
  jmp .done
 .play:
- sub cx,[cs:bx0]
+ cmp cx,PX
+ jl .board
+ ; arrow pad: cells PADX + col*PADC, PADY + row*PADC
+ sub cx,PADX
  jl .done
- sub dx,[cs:by0]
+ sub dx,PADY
  jl .done
- mov bx,[cs:pitch]
- mov ax,dx
- xor dx,dx
- div bx                          ; AX = row
- cmp al,[cs:rows]
- jae .done
- or ah,ah
- jnz .done
- mov [cs:tmp_r],al
  mov ax,cx
- xor dx,dx
- div bx                          ; AX = column
- cmp al,[cs:cols]
- jae .done
- or ah,ah
- jnz .done
- mov ah,al
- mov al,[cs:tmp_r]
- call idx_of
- call click_point
+ mov bl,PADC
+ div bl
+ or ah,ah                        ; (remainder is ignored)
+ mov cl,al                       ; column 0..2
+ mov ax,dx
+ div bl
+ mov ch,al                       ; row 0..2
+ cmp cl,2
+ ja .done
+ cmp ch,2
+ ja .done
+ mov al,ch
+ mov bl,3
+ mul bl
+ add al,cl
+ xor ah,ah
+ mov bx,ax
+ mov al,[cs:padmap+bx]
+ cmp al,0xff
+ je .done
+ call push_dir
+ jmp .done
+.board:
+ mov ax,[cs:boardw]
+ shr ax,1
+ add ax,[cs:bx0]
+ sub cx,ax                       ; CX = dx from the middle
+ mov ax,[cs:boardh]
+ shr ax,1
+ add ax,[cs:by0]
+ sub dx,ax                       ; DX = dy
+ mov ax,cx
+ or ax,ax
+ jns .ax
+ neg ax
+.ax:
+ mov bx,dx
+ or bx,bx
+ jns .ay
+ neg bx
+.ay:
+ cmp ax,bx
+ jb .vertical
+ mov al,0                        ; right
+ or cx,cx
+ jns .go
+ mov al,2                        ; left
+ jmp .go
+.vertical:
+ mov al,3                        ; down
+ or dx,dx
+ jns .go
+ mov al,1                        ; up
+.go:
+ call push_dir
 .done:
  mov ax,0x8000
  jmp vis_ret
@@ -623,251 +642,270 @@ click_won:
  call redraw
  ret
 
-; BX = point index that was clicked
-click_point:
- mov al,[cs:occ+bx]
- or al,al
- jz .track
- dec al
- jmp select_ball
-.track:
- cmp byte [cs:links+bx],0
- je .ret
- mov [cs:mt],bl
- call roll_to
-.ret:
- ret
-
-; AL = ball: becomes the selected ball, its frame moves.
-select_ball:
- mov ah,[cs:sel]
- cmp al,ah
- je .ret
- mov [cs:sel],al
- mov [cs:tmp_c],ah
- call gs_begin
- jc .ret
- mov bl,[cs:tmp_c]
- xor bh,bh
- mov bl,[cs:bpos+bx]
- call draw_point
- mov bl,[cs:sel]
- xor bh,bh
- mov bl,[cs:bpos+bx]
- call draw_point
- call gs_end
- call panel_now
-.ret:
- ret
-
-; AL = direction (0 right, 1 up, 2 left, 3 down): the selected ball rolls
-; one point along the track, if there is a line and the point is free.
-key_step:
+; ---------------------------------------------------------------- pushing
+; AL = direction (0 right, 1 up, 2 left, 3 down). All balls move at the same
+; time, one point per tick, each as far as it can. The rules are the same as
+; in tools/rules.py (reference for the level generator and the tests):
+;  - a ball starts only if its point has a line in the pushed direction;
+;  - at every point it takes the first possible of: the pushed direction,
+;    straight on, the other line of a corner; never back; else it stops;
+;  - it stops before a point it already passed in this push (rings);
+;  - it stops before a stopped ball and before a ball coming towards it;
+;    when two balls want the same point the lower number goes first.
+;    These checks repeat until nothing changes.
+push_dir:
  cmp byte [cs:won],0
- jne .ret
- mov bl,al
+ jne .ret0
+ mov [cs:pd],al
+ mov byte [cs:pmoved],0
+ xor si,si                       ; SI = ball
+.init:
+ mov al,[cs:pd]
+ mov [cs:head+si],al
+ mov bl,[cs:bpos+si]
+ mov [cs:upos+si],bl             ; positions before the push (undo)
  xor bh,bh
- mov cl,[cs:dbit+bx]
- mov al,[cs:ddel+bx]
- cbw
- cmp bl,1
- je .vert
- cmp bl,3
- jne .h
-.vert:
- mov dl,[cs:cols]
- imul dl                         ; AX = +-cols
-.h:
- mov dx,ax
- mov bl,[cs:sel]
- xor bh,bh
- mov bl,[cs:bpos+bx]
- test [cs:links+bx],cl
- jz .ret
- add bx,dx
- cmp byte [cs:occ+bx],0
- jne .ret
- mov [cs:mt],bl
- mov al,[cs:sel]
- call begin_move
- mov al,[cs:sel]
- mov bl,[cs:mt]
- call step_ball
- call after_move
-.ret:
- ret
-
-; ---------------------------------------------------------------- moves
-; The selected ball rolls to point [mt] along the shortest free way.
-roll_to:
- mov bl,[cs:sel]
- xor bh,bh
- mov al,[cs:bpos+bx]
- mov [cs:ms],al
- ; breadth-first search from the ball, other balls block the way
+ mov di,si
+ shl di,1
+ mov di,[cs:seenoff+di]          ; DI = this ball's row of seen points
+ push bx
  mov cx,MAXN
  xor bx,bx
-.clr:
- mov byte [cs:parent+bx],0xff
+.clrseen:
+ mov byte [cs:seen+di+bx],0
  inc bx
- loop .clr
- mov bl,[cs:ms]
- xor bh,bh
- mov [cs:parent+bx],bl
- mov [cs:queue],bl
- xor si,si                       ; head
- mov di,1                        ; tail
-.bfs:
- cmp si,di
- jae .search_done
- mov bl,[cs:queue+si]
+ loop .clrseen
+ pop bx
+ mov byte [cs:seen+di+bx],1
+ mov al,[cs:pd]
+ xor ah,ah
+ push si
+ mov si,ax
+ mov al,[cs:dbit+si]
+ pop si
+ mov ah,0
+ test [cs:links+bx],al
+ jz .stand
+ inc ah
+.stand:
+ mov [cs:moving+si],ah
  inc si
+ mov ax,si
+ cmp al,[cs:nballs]
+ jb .init
+
+.tick:
+ ; every moving ball chooses its next point
+ xor si,si
+.choose:
+ cmp byte [cs:moving+si],0
+ je .cnext
+ mov bl,[cs:bpos+si]
  xor bh,bh
- mov [cs:bv],bl
- xor dx,dx                       ; DL = direction
-.nb:
- mov bl,[cs:bv]
- xor bh,bh
- push dx
+ mov dl,[cs:links+bx]            ; DL = lines here
+ mov dh,[cs:head+si]
+ xor dh,2                        ; DH = back
+ mov al,[cs:pd]
+ call may_go
+ jnc .chosen
+ mov al,[cs:head+si]
+ call may_go
+ jnc .chosen
  mov al,dl
- call neighbour                  ; BX = neighbour or CF
- pop dx
- jc .nbn
- cmp byte [cs:parent+bx],0xff
- jne .nbn
- cmp byte [cs:occ+bx],0
- jne .nbn
- mov al,[cs:bv]
- mov [cs:parent+bx],al
- mov [cs:queue+di],bl
+ and ax,0x0f
+ push bx
+ mov bx,ax
+ mov al,[cs:popcnt+bx]
+ pop bx
+ cmp al,2
+ jne .stop
+ mov al,3                        ; corner: the other line (not back)
+.corner:
+ call may_go
+ jnc .chosen
+ dec al
+ jns .corner
+.stop:
+ mov byte [cs:moving+si],0
+ jmp .cnext
+.chosen:
+ mov [cs:wdir+si],al
+ call step_index                 ; BX = next point
+ mov di,si
+ shl di,1
+ mov di,[cs:seenoff+di]
+ cmp byte [cs:seen+di+bx],0
+ jne .stop
+ mov [cs:want+si],bl
+.cnext:
+ inc si
+ mov ax,si
+ cmp al,[cs:nballs]
+ jb .choose
+
+ ; stop balls that are blocked, until nothing changes
+.resolve:
+ mov byte [cs:pchanged],0
+ xor si,si
+.ri:
+ cmp byte [cs:moving+si],0
+ je .rnext
+ mov al,[cs:want+si]             ; AL = wanted point
+ mov ah,[cs:bpos+si]             ; AH = own point
+ xor di,di
+.rj:
+ cmp di,si
+ je .rjn
+ cmp [cs:bpos+di],al
+ jne .rk
+ cmp byte [cs:moving+di],0
+ je .blocked                     ; a stopped ball is there
+ cmp [cs:want+di],ah
+ je .blocked                     ; it comes towards us
+.rk:
+ cmp di,si
+ jae .rjn
+ cmp byte [cs:moving+di],0
+ je .rjn
+ cmp [cs:want+di],al
+ je .blocked                     ; a lower number wants the same point
+.rjn:
  inc di
-.nbn:
- inc dl
- cmp dl,4
- jb .nb
- jmp .bfs
-.search_done:
- mov bl,[cs:mt]
- xor bh,bh
- cmp byte [cs:parent+bx],0xff
- je .blocked
- cmp bl,[cs:ms]
- je .blocked
- ; path from the target back to the ball
- xor cx,cx
-.back:
- cmp bl,[cs:ms]
- je .walk
- mov si,cx
- mov [cs:path+si],bl
- inc cx
- mov bl,[cs:parent+bx]
- jmp .back
-.walk:
- mov [cs:plen],cl
- mov al,[cs:sel]
- call begin_move
-.step:
- dec byte [cs:plen]
- mov bl,[cs:plen]
- xor bh,bh
- mov bl,[cs:path+bx]
- mov al,[cs:sel]
- call step_ball
- cmp byte [cs:plen],0
- je .arrived
- mov ax,2
- cmp byte [cs:plen],10
- jb .slow
- dec ax
-.slow:
- call sleep_ax
- jmp .step
-.arrived:
- jmp after_move
+ mov bx,di
+ cmp bl,[cs:nballs]
+ jb .rj
+ jmp .rnext
 .blocked:
+ mov byte [cs:moving+si],0
+ mov byte [cs:pchanged],1
+.rnext:
+ inc si
+ mov ax,si
+ cmp al,[cs:nballs]
+ jb .ri
+ cmp byte [cs:pchanged],0
+ jne .resolve
+
+ ; move them: first free all old points, then take the new ones
+ mov byte [cs:pany],0
+ xor si,si
+.free:
+ cmp byte [cs:moving+si],0
+ je .fnext
+ mov byte [cs:pany],1
+ mov bl,[cs:bpos+si]
+ xor bh,bh
+ mov [cs:oldp+si],bl
+ mov byte [cs:occ+bx],0
+.fnext:
+ inc si
+ mov ax,si
+ cmp al,[cs:nballs]
+ jb .free
+ cmp byte [cs:pany],0
+ je .finished
+ mov byte [cs:pmoved],1
+ xor si,si
+.take:
+ cmp byte [cs:moving+si],0
+ je .tnext
+ mov bl,[cs:want+si]
+ xor bh,bh
+ mov [cs:bpos+si],bl
+ mov ax,si
+ inc al
+ mov [cs:occ+bx],al
+ mov al,[cs:wdir+si]
+ mov [cs:head+si],al
+ mov di,si
+ shl di,1
+ mov di,[cs:seenoff+di]
+ mov byte [cs:seen+di+bx],1
+.tnext:
+ inc si
+ mov ax,si
+ cmp al,[cs:nballs]
+ jb .take
+ ; one frame: the old and the new points of the moving balls
+ call gs_begin
+ jc .slept
+ xor si,si
+.frame:
+ cmp byte [cs:moving+si],0
+ je .frnext
+ push si
+ mov bl,[cs:oldp+si]
+ xor bh,bh
+ call draw_point
+ pop si
+ push si
+ mov bl,[cs:bpos+si]
+ xor bh,bh
+ call draw_point
+ pop si
+.frnext:
+ inc si
+ mov ax,si
+ cmp al,[cs:nballs]
+ jb .frame
+ call gs_end
+ mov ax,2
+ call sleep_ax
+.slept:
+ jmp .tick
+
+.finished:
+ cmp byte [cs:pmoved],0
+ je .ret0
+ ; one move: remember the positions before it (undo) and count it
+ mov bx,[cs:usp]
+ cmp bx,UMAX*MAXB
+ jb .room
+ ; full: drop the oldest entry
+ xor bx,bx
+.shift:
+ mov al,[cs:ustack+bx+MAXB]
+ mov [cs:ustack+bx],al
+ inc bx
+ cmp bx,(UMAX-1)*MAXB
+ jb .shift
+.room:
+ xor si,si
+.store:
+ mov al,[cs:upos+si]
+ mov [cs:ustack+bx],al
+ inc bx
+ inc si
+ cmp si,MAXB
+ jb .store
+ mov [cs:usp],bx
+ cmp word [cs:moves],999
+ jae .counted
+ inc word [cs:moves]
+.counted:
+ jmp after_move
+.ret0:
  ret
 
-; BX = point, AL = direction -> BX = neighbour along a line (CF = 0) or
-; CF = 1 when there is no line that way. Destroys AX, CX.
-neighbour:
- push si
- mov ah,0
- mov si,ax
- mov cl,[cs:dbit+si]
- test [cs:links+bx],cl
- jz .none
- mov al,[cs:ddel+si]
- cbw
- test si,1
- jz .add
- mov cl,[cs:cols]
- imul cl
-.add:
- add bx,ax
- pop si
+; AL = direction, DL = lines at the point, DH = back direction:
+; CF = 0 when the ball may go that way. Keeps all registers.
+may_go:
+ cmp al,dh
+ je .no
+ push bx
+ mov bl,al
+ xor bh,bh
+ mov bl,[cs:dbit+bx]
+ test dl,bl
+ pop bx
+ jz .no
  clc
  ret
-.none:
- pop si
+.no:
  stc
  ret
 
-; AL = ball that starts to move. A new move is counted (and can be undone)
-; unless the same ball moved last.
-begin_move:
- cmp al,[cs:lastb]
- je .ret
- mov bx,[cs:usp]
- cmp bx,UMAX*3
- jae .count
- mov [cs:ustack+bx],al
- mov ah,al
- push bx
- mov bl,ah
- xor bh,bh
- mov ah,[cs:bpos+bx]
- pop bx
- mov [cs:ustack+bx+1],ah
- mov ah,[cs:lastb]
- mov [cs:ustack+bx+2],ah
- add word [cs:usp],3
-.count:
- mov [cs:lastb],al
- cmp word [cs:moves],999
- jae .ret
- inc word [cs:moves]
-.ret:
- ret
-
-; AL = ball, BL = neighbouring free point: one step, both points repainted.
-step_ball:
- xor bh,bh
- mov [cs:tmp_c],bl
- mov bl,al
- mov al,[cs:bpos+bx]
- mov [cs:tmp_r],al               ; old point
- mov ah,[cs:tmp_c]
- mov [cs:bpos+bx],ah
- inc bl
- mov cl,bl
- mov bl,al
- mov byte [cs:occ+bx],0
- mov bl,ah
- mov [cs:occ+bx],cl
- call gs_begin
- jc .ret
- mov bl,[cs:tmp_r]
- xor bh,bh
- call draw_point
- mov bl,[cs:tmp_c]
- xor bh,bh
- call draw_point
- call gs_end
-.ret:
- ret
-
-; After a ball has stopped: solved? Then remember the result and unlock.
+; After a push: solved? Then remember the result and unlock.
 after_move:
  xor bx,bx
 .l:
@@ -904,31 +942,44 @@ after_move:
  mov [cs:maxlevel],ax
 .save:
  call save_progress
- jmp redraw                      ; frame gone, panel shows the result
+ jmp redraw                      ; the panel shows the result
 .panel:
  jmp panel_now
 
-; U, Backspace, menu: the last move is taken back.
+; U, Backspace, menu: the positions before the last push come back.
 undo:
  mov bx,[cs:usp]
  or bx,bx
  jz .ret
- sub bx,3
+ sub bx,MAXB
  mov [cs:usp],bx
- mov al,[cs:ustack+bx]           ; ball
- mov cl,[cs:ustack+bx+1]         ; where it came from
- mov ch,[cs:ustack+bx+2]         ; last ball before
- mov [cs:lastb],ch
- mov [cs:sel],al
- mov bl,al
- xor bh,bh
- mov dl,[cs:bpos+bx]
- mov [cs:bpos+bx],cl
- inc al
+ xor si,si
+.clr:
+ mov dl,[cs:bpos+si]
+ push bx
  mov bl,dl
+ xor bh,bh
  mov byte [cs:occ+bx],0
- mov bl,cl
+ pop bx
+ inc si
+ mov ax,si
+ cmp al,[cs:nballs]
+ jb .clr
+ xor si,si
+.set:
+ mov dl,[cs:ustack+bx+si]
+ mov [cs:bpos+si],dl
+ push bx
+ mov bl,dl
+ xor bh,bh
+ mov ax,si
+ inc al
  mov [cs:occ+bx],al
+ pop bx
+ inc si
+ mov ax,si
+ cmp al,[cs:nballs]
+ jb .set
  cmp word [cs:moves],0
  je .w
  dec word [cs:moves]
@@ -1089,9 +1140,7 @@ start_level:
  jb .target
  mov al,[cs:si]
  mov [cs:par],al
- mov byte [cs:sel],0
  mov word [cs:moves],0
- mov byte [cs:lastb],0xff
  mov word [cs:usp],0
  mov byte [cs:won],0
  mov byte [cs:inited],1
@@ -1185,8 +1234,6 @@ start_level:
  mov [cs:c_track],al
  mov al,[cs:bx+2]
  mov [cs:c_text],al
- mov al,[cs:bx+3]
- mov [cs:c_sel],al
  ret
 
 ; [cs:si] = x1, y1, x2, y2: links the points along the segment.
@@ -1487,40 +1534,6 @@ draw_point:
 .hole:
  mov ax,[cs:rhole]
  call disc
- ; selection frame around the square
- cmp byte [cs:won],0
- jne .ret
- mov al,[cs:db_]
- cmp al,[cs:sel]
- jne .ret
- mov al,[cs:c_sel]
- call set_area
- mov ax,[cs:gx]
- mov bx,[cs:gy]
- mov cx,ax
- add cx,[cs:pitch]
- mov dx,bx
- add dx,2
- call fill_rect                  ; top
- mov bx,[cs:gy]
- add bx,[cs:pitch]
- mov dx,bx
- sub bx,2
- mov ax,[cs:gx]
- call fill_rect                  ; bottom
- mov ax,[cs:gx]
- mov bx,[cs:gy]
- mov cx,ax
- add cx,2
- mov dx,bx
- add dx,[cs:pitch]
- call fill_rect                  ; left
- mov cx,[cs:gx]
- add cx,[cs:pitch]
- mov ax,cx
- sub ax,2
- mov bx,[cs:gy]
- call fill_rect                  ; right
 .ret:
  ret
 
@@ -1682,21 +1695,6 @@ paint_panel:
  mov ax,3
  mov bl,[cs:k_dark]
  call disc
- mov al,[cs:db_]
- cmp al,[cs:sel]
- jne .nolegsel
- cmp byte [cs:won],0
- jne .nolegsel
- mov al,[cs:c_sel]
- call set_area
- mov ax,[cs:ccx]
- sub ax,9
- mov bx,OY+45
- mov cx,ax
- add cx,19
- mov dx,OY+47
- call fill_rect                  ; selected: a bar below
-.nolegsel:
  inc byte [cs:db_]
  mov al,[cs:db_]
  cmp al,[cs:nballs]
@@ -1751,7 +1749,7 @@ paint_panel:
  mov ax,PX
  mov bx,OY+142
  call draw_text
- ret
+ jmp draw_pad
 .hints:
  mov bx,OY+112
  mov si,hints
@@ -1772,6 +1770,99 @@ paint_panel:
  add bx,16
  jmp .hint
 .hints_done:
+ jmp draw_pad
+
+; The arrow pad: four buttons in the colour of the track with arrows.
+draw_pad:
+ xor si,si
+.cell:
+ mov al,[cs:padmap+si]
+ cmp al,0xff
+ je .cn
+ mov [cs:pdir],al
+ mov ax,si
+ mov bl,3
+ div bl                          ; AL = row, AH = column
+ push ax
+ mov al,ah
+ mov bl,PADC
+ mul bl
+ add ax,PADX
+ mov [cs:gx],ax
+ pop ax
+ mov bl,PADC
+ mul bl
+ add ax,PADY
+ mov [cs:gy],ax
+ push si
+ mov al,[cs:c_track]
+ call set_area
+ mov ax,[cs:gx]
+ inc ax
+ mov bx,[cs:gy]
+ inc bx
+ mov cx,ax
+ add cx,PADC-2
+ mov dx,bx
+ add dx,PADC-2
+ call fill_rect
+ mov al,[cs:c_bg]
+ call set_area
+ ; arrow: 8 rows (or columns), the tip 4 pixels beyond the middle
+ mov word [cs:cdy],0
+.row:
+ mov si,[cs:cdy]                 ; SI = half width of this row
+ mov ax,[cs:gx]
+ add ax,PADC/2
+ mov bx,[cs:gy]
+ add bx,PADC/2
+ mov dl,[cs:pdir]
+ cmp dl,1
+ je .aup
+ cmp dl,3
+ je .adown
+ cmp dl,2
+ je .aleft
+ add ax,4                        ; right
+ sub ax,si
+ jmp .acol
+.aleft:
+ sub ax,4
+ add ax,si
+.acol:
+ sub bx,si
+ mov cx,ax
+ inc cx
+ mov dx,bx
+ add dx,si
+ add dx,si
+ inc dx
+ jmp .afill
+.aup:
+ sub bx,4
+ add bx,si
+ jmp .arow
+.adown:
+ add bx,4
+ sub bx,si
+.arow:
+ sub ax,si
+ mov dx,bx
+ inc dx
+ mov cx,ax
+ add cx,si
+ add cx,si
+ inc cx
+.afill:
+ call fill_rect
+ inc word [cs:cdy]
+ cmp word [cs:cdy],8
+ jb .row
+ pop si
+.cn:
+ inc si
+ cmp si,9
+ jb .cell
  ret
 
 ; ---------------------------------------------------------------- progress
@@ -1894,14 +1985,11 @@ s_won2_end:
 s_last: db 'All levels solved! Click: again'
 s_last_end:
 hints:
- LINE 'Click a ball to choose it.'
- LINE 'Click the track: the ball rolls'
- LINE 'there if the way is free.'
+ LINE 'Arrow keys, the arrows below or'
+ LINE 'a click beside the middle of the'
+ LINE 'track push ALL balls that way.'
  LINE 'Every ball onto its own dot.'
- LINE 'Tab, Space, 1-5: choose a ball'
- LINE 'Arrow keys: roll step by step'
- LINE 'U: undo   R: restart'
- LINE 'N / P: next / previous level'
+ LINE 'U: undo   R: restart   N/P: level'
  db 0
 %else
 s_of: db ' von '
@@ -1921,14 +2009,11 @@ s_won2_end:
 s_last: db 'Alles gel',0x9A,'st! Klick: noch einmal'
 s_last_end:
 hints:
- LINE 'Klick auf eine Kugel: w',0x8A,'hlen'
- LINE 'Klick auf die Bahn: die Kugel'
- LINE 'rollt hin, wenn der Weg frei ist.'
+ LINE 'Pfeiltasten, die Pfeile unten oder'
+ LINE 'ein Klick neben die Mitte der Bahn'
+ LINE 'schieben ALLE Kugeln dorthin.'
  LINE 'Jede Kugel auf ihren Punkt!'
- LINE 'Tab, Leertaste, 1-5: Kugel w',0x8A,'hlen'
- LINE 'Pfeiltasten: Schritt f',0x9F,'r Schritt'
- LINE 'U: Zug zur',0x9F,'ck   R: neu'
- LINE 'N / P: Level vor / zur',0x9F,'ck'
+ LINE 'U: Zug zur',0x9F,'ck  R: neu  N/P: Level'
  db 0
 %endif
 
@@ -1945,7 +2030,10 @@ ddel:  db 1, 0xff, 0xff, 1          ; times the row length for up and down
 ; ball colours: red, yellow, blue, green, pink, orange (brown)
 col_light: db 12, 14, 9, 10, 13, 6
 col_dark:  db 4, 6, 1, 2, 5, 4
-; themes: background, track, text, selection frame
+; themes: background, track, text, (unused)
+seenoff: dw 0, MAXN, 2*MAXN, 3*MAXN, 4*MAXN
+popcnt:  db 0,1,1,2,1,2,2,3,1,2,2,3,2,3,3,4
+padmap:  db 0xff, 1, 0xff, 2, 0xff, 0, 0xff, 3, 0xff   ; 3 x 3 cells
 themes:
  db 11, 8, 0, 0                     ; light cyan
  db 3, 15, 15, 15                   ; dark cyan, white lines
@@ -1962,8 +2050,6 @@ won:      db 0
 rows:     db 5
 cols:     db 5
 nballs:   db 0
-sel:      db 0
-lastb:    db 0xff
 par:      db 0
 moves:    dw 0
 usp:      dw 0
@@ -1980,15 +2066,10 @@ boardh:   dw 0
 c_bg:     db 11
 c_track:  db 8
 c_text:   db 0
-c_sel:    db 0
 k_light:  db 0
 k_dark:   db 0
 tmp_r:    db 0
 tmp_c:    db 0
-mt:       db 0
-ms:       db 0
-bv:       db 0
-plen:     db 0
 sdir:     db 0
 slen:     db 0
 dp:       db 0
@@ -2014,13 +2095,22 @@ bcol:     times MAXB db 0
 tpos:     times MAXB db 0
 best:     times NLEVELS db 0
 savebuf:  times SAVELEN db 0
-ustack:   times UMAX*3 db 0
+ustack:   times UMAX*MAXB db 0
 links:    times MAXN db 0
 occ:      times MAXN db 0
 tgt:      times MAXN db 0
-parent:   times MAXN db 0
-queue:    times MAXN db 0
-path:     times MAXN db 0
+pd:       db 0
+pdir:     db 0
+pmoved:   db 0
+pchanged: db 0
+pany:     db 0
+head:     times MAXB db 0
+moving:   times MAXB db 0
+want:     times MAXB db 0
+wdir:     times MAXB db 0
+oldp:     times MAXB db 0
+upos:     times MAXB db 0
+seen:     times MAXB*MAXN db 0
 %include "berkwidth.inc"
 %include "logo.inc"
 G1_FINISH

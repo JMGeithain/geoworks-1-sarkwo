@@ -1,4 +1,4 @@
-# Sarkwo für GeoWorks 1 – Version 1.0
+# Sarkwo für GeoWorks 1 – Version 1.1
 
 *English edition: **Sarkwo EN** (`SARKWOEN.GEO`), see [readme.txt](readme.txt).*
 
@@ -14,14 +14,26 @@ sind den ersten Rätseln des Vorbilds nachempfunden).
 
 Auf dem Spielfeld liegt eine Bahn aus geraden Linien mit Kreuzungen, Ecken
 und Sackgassen. Darauf stehen bunte Kugeln, kleine Punkte in denselben
-Farben zeigen ihre Ziele. Eine Kugel rollt entlang der Linien zu jedem Punkt,
-den sie erreicht, ohne an einer anderen Kugel vorbeizumüssen – Kugeln können
-sich nicht überholen. Ziel: jede Kugel auf den Punkt ihrer Farbe. Eine Kugel
-auf ihrem Punkt bekommt eine weiße Mitte.
+Farben zeigen ihre Ziele. Ziel: jede Kugel auf den Punkt ihrer Farbe; eine
+Kugel auf ihrem Punkt bekommt eine weiße Mitte.
 
-Ein Zug zählt, sobald eine andere Kugel losrollt als zuletzt; rollt dieselbe
-Kugel mehrmals hintereinander, ist das ein Zug. Rechts stehen Züge, die
-kleinste mögliche Zugzahl (*Optimal*) und der eigene *Rekord*.
+Man schiebt immer **alle Kugeln gleichzeitig** in eine Richtung, und jede
+rollt so weit sie kann:
+
+- Eine Kugel rollt nur los, wenn an ihrer Stelle eine Linie in die
+  Schieberichtung führt.
+- Unterwegs nimmt sie die Schieberichtung, wenn möglich, sonst geradeaus,
+  in einer Ecke folgt sie der Linie; zurück rollt sie nie. An einer
+  Kreuzung ohne passende Linie und am Ende einer Sackgasse bleibt sie stehen.
+- Sie hält vor einer stehenden Kugel und vor einer entgegenkommenden;
+  wollen zwei auf dieselbe Stelle, hat die erste Kugel Vorrang. Hinter einer
+  rollenden Kugel darf sie folgen.
+- In einem Ring hält sie, bevor sie eine Stelle zum zweiten Mal erreicht.
+
+Jeder Schub, der etwas bewegt, ist ein Zug. Rechts stehen Züge, die
+kleinste mögliche Zugzahl (*Optimal*) und der eigene *Rekord*. Die Regeln
+stehen als Referenz in `tools/rules.py`; Löser (`tools/solver.c`), Tests
+und das Spiel (`push_dir` in `app/sarkwo.nasm`) halten sich genau daran.
 
 ![Level 6 geschafft](docs/level06_geschafft.png)
 
@@ -29,11 +41,10 @@ kleinste mögliche Zugzahl (*Optimal*) und der eigene *Rekord*.
 
 | Eingabe | Wirkung |
 |---|---|
-| Klick auf eine Kugel | Kugel auswählen (Rahmen) |
-| Klick auf die Bahn | ausgewählte Kugel rollt auf dem kürzesten freien Weg dorthin |
-| Klick nach Erfolg | nächstes Level |
-| Tab, Leertaste / 1–5 | nächste Kugel / Kugel direkt wählen |
-| Pfeiltasten | ausgewählte Kugel einen Schritt rollen |
+| Pfeiltasten | alle Kugeln in diese Richtung schieben |
+| Pfeilknöpfe rechts unten | ebenso |
+| Klick auf das Spielfeld | Schub zur geklickten Seite (von der Mitte der Bahn aus) |
+| Klick / Leertaste / Eingabe nach Erfolg | nächstes Level |
 | **U** oder Rückschritt | Zug zurück |
 | **R** | Level neu starten |
 | **N** / **P** | nächstes (wenn freigeschaltet) / voriges Level |
@@ -51,13 +62,13 @@ Darunter eine Knopfleiste mit **Neu starten**, **Zug zurück** und
 ## Level und Spielstand
 
 80 Level, die Farben wechseln wie im Vorbild von Level zu Level (hellcyan,
-dunkelcyan mit weißen Linien, weiß, dunkelblau). Level 1–6 sind von Hand
-gebaut (nach den iPad-Leveln 2, 4, 6 und 7), Level 7–80 erzeugt
-`tools/gen_levels.py`: zufällige Bahnen aus aneinandergehängten Linien
-(Sackgassen, wenige Ringe), Ziele meist in Sackgassen, und die
-Startstellung sucht `tools/solver.c` rückwärts vom Ziel aus (Breitensuche).
-Dadurch ist jedes Level lösbar und die kleinste Zugzahl bekannt. Die
-Schwierigkeit steigt von 2 Kugeln und 3 Zügen bis 4–5 Kugeln und 14 Zügen.
+dunkelcyan mit weißen Linien, weiß, dunkelblau). Level 1–6 nutzen die Bahnen
+der iPad-Level 2, 4, 6 und 7. Level 7–80 erzeugt `tools/gen_levels.py`:
+zufällige Bahnen aus aneinandergehängten Linien (Sackgassen, wenige Ringe),
+Ziele meist in Sackgassen. `tools/solver.c` berechnet für jede Stellung alle
+vier Schübe und sucht rückwärts vom Ziel aus; so ist jedes Level lösbar und
+die kleinste Zugzahl bekannt. Die Schwierigkeit steigt von 2 Kugeln und
+3 Zügen bis 4 Kugeln und 16 Zügen.
 
 ![Level 33](docs/level33.png)
 
@@ -85,11 +96,12 @@ nasm -f bin -I $SDK/tools/ensemble12/ -I app/ t.nasm -o sk.bin
 python3 tests/run_tests.py sk.bin sk.map .
 ```
 
-Geprüft werden alle 80 Level (Bahn, Kugeln, Ziele), in allen Leveln mit bis
-zu 4 Kugeln (71 Stück) wird die kürzeste Lösung im Emulator durchgespielt
-(Zugzahl = Optimal, Level geschafft, Rekord gespeichert), dazu Freischalten,
-versperrter Weg, Zugzählung, Zug zurück und Pfeiltasten. Die Bilder in
-`docs/` kommen aus diesem Test.
+Geprüft werden alle 80 Level (Bahn wie in den Leveldaten), 960 zufällige
+Schübe werden mit den Regeln in `tools/rules.py` verglichen, und in jedem
+Level wird die kürzeste Lösung im Emulator durchgespielt (Zugzahl =
+Optimal, Level geschafft, Rekord gespeichert); dazu Zug zurück, Schübe ohne
+Wirkung (zählen nicht) und Freischalten. Die Bilder in `docs/` kommen aus
+diesem Test.
 
 ## Installation ohne Bauen
 
@@ -99,15 +111,13 @@ doppelklicken.
 
 ## Stand
 
-Version 1.0 (Build `20261214-SRKW1`), im 8086-Emulator geprüft, in
+Version 1.1 (Build `20261215-SRKW2`): Spielprinzip auf Anschieben aller
+Kugeln umgestellt, neue Level, Pfeilknöpfe. Im 8086-Emulator geprüft, in
 GeoWorks 1.28 noch nicht. Annahmen im Code:
 
-- Die Kugel rollt Bild für Bild mit eigenem GState
-  (`MSG_VIS_VUP_CREATE_GSTATE`, wie in GeoArrows) und `TimerSleep`
-  (2 Ticks, bei langen Wegen 1 Tick).
+- Die Kugeln rollen Bild für Bild mit eigenem GState
+  (`MSG_VIS_VUP_CREATE_GSTATE`, wie in GeoArrows) und `TimerSleep` (2 Ticks).
 - Kreise werden zeilenweise mit `GrFillRect` gezeichnet.
-- Tab kommt als Steuerzeichen `0x89` an; falls GeoWorks die Taste selbst
-  verbraucht, gehen Leertaste und 1–5.
 
 ## Lizenz
 

@@ -2,20 +2,22 @@
 """Builds app/levels.inc: the 80 Sarkwo levels.
 
 A level is a track of straight horizontal and vertical segments on a grid
-of points. Balls sit on points and slide along the track; every ball has a
-target point of its own colour. A move takes one ball to any point it can
-reach without passing another ball. Levels 1-6 are drawn by hand (after the
-first levels of SARKWO on the iPad), levels 7-80 are generated: a random
-lattice of junctions with lines between them and dead ends, targets mostly at
-the dead ends, and the start position is searched backwards from the goal
-with tools/solver.c, so every level is solvable and its minimal number of
-moves (par) is known.
+of points. Balls sit on points; every ball has a target point of its own
+colour. A push in one direction moves all balls at once, each as far as it
+can (rules in tools/rules.py). Levels 1-6 use the tracks of the first iPad
+levels of SARKWO, levels 7-80 are generated: random tracks of lines hung onto
+each other (dead ends, few rings), targets mostly at dead ends. tools/solver.c
+computes every push of every position and searches backwards from the goal,
+so each level is solvable and its minimal number of pushes (par) is known;
+the start is a position with the wanted par.
 
 Level record (bytes): width, height, number of segments, segments
 (x1, y1, x2, y2), number of balls, balls (x, y, colour), targets (x, y) in
 the same order as the balls, par.
 Copyright 2026 Johannes Möller, Syhra - Apache License 2.0"""
 import os, random, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rules
 from collections import deque
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,23 +26,24 @@ SOLVER = os.environ.get('SARKWO_SOLVER', os.path.join(ROOT, 'out', 'solver'))
 MAXW, MAXH, MAXPTS = 13, 10, 60
 RED, YELLOW, BLUE, GREEN, PINK, ORANGE = range(6)
 
+# start None: the solver picks a start with par "want"
 HAND = [
     # 1: one ball, one line
     dict(segs=[(0, 0, 0, 4)], balls=[(0, 3, RED)], targets=[(0, 0)]),
-    # 2: three lines (iPad level 2)
+    # 2: three lines, one push up (iPad level 2)
     dict(segs=[(0, 2, 0, 4), (2, 1, 2, 4), (4, 0, 4, 4)],
          balls=[(0, 3, ORANGE), (2, 3, YELLOW), (4, 3, BLUE)],
          targets=[(0, 2), (2, 1), (4, 0)]),
-    # 3: make way into the side track
-    dict(segs=[(0, 2, 6, 2), (3, 0, 3, 2)],
-         balls=[(1, 2, RED), (5, 2, BLUE)], targets=[(6, 2), (0, 2)]),
+    # 3: a corner
+    dict(segs=[(0, 0, 4, 0), (4, 0, 4, 4), (2, 0, 2, 2)], colours=[RED, BLUE],
+         targets=[(4, 4), (2, 2)], want=2),
     # 4: two crossings (iPad level 4)
     dict(segs=[(0, 3, 6, 3), (2, 0, 2, 6), (4, 0, 4, 6), (2, 6, 4, 6)],
          balls=[(1, 3, BLUE), (4, 1, PINK)], targets=[(6, 3), (2, 0)]),
     # 5: the flag (iPad level 6)
     dict(segs=[(0, 0, 2, 0), (2, 0, 2, 2), (2, 2, 4, 2), (4, 0, 4, 5),
                (3, 0, 4, 0), (0, 0, 0, 8), (0, 5, 4, 5)],
-         balls=[(4, 3, PINK), (0, 6, ORANGE)], targets=[(0, 8), (3, 0)]),
+         colours=[PINK, ORANGE], targets=[(0, 8), (3, 0)], want=4),
     # 6: swap on the loop (iPad level 7)
     dict(segs=[(0, 0, 4, 0), (4, 0, 4, 3), (0, 1, 6, 1), (6, 0, 6, 3),
                (4, 3, 6, 3)],
@@ -63,40 +66,21 @@ def points_and_adj(segs):
     return adj
 
 
-def solve(adj, start, goal):
-    """Minimal number of moves (Python BFS, for the small hand-made levels)."""
-    start, goal = tuple(start), tuple(goal)
-    seen = {start: 0}; q = deque([start])
-    while q:
-        s = q.popleft()
-        if s == goal:
-            return seen[s]
-        occ = set(s)
-        for b, home in enumerate(s):
-            st, vis = [home], {home}
-            while st:
-                v = st.pop()
-                for w in adj[v]:
-                    if w in vis or w in occ: continue
-                    vis.add(w); st.append(w)
-                    t = s[:b] + (w,) + s[b + 1:]
-                    if t not in seen:
-                        seen[t] = seen[s] + 1; q.append(t)
-    return None
+def size(segs):
+    return (max(max(s[0], s[2]) for s in segs) + 1,
+            max(max(s[1], s[3]) for s in segs) + 1)
 
 
-def run_solver(adj, goal, want, seed):
-    pts = sorted(adj)
-    ix = {p: i for i, p in enumerate(pts)}
-    lines = ['%d %d' % (len(pts), len(goal))]
-    for p in pts:
-        lines.append(' '.join(map(str, [len(adj[p])] + [ix[q] for q in sorted(adj[p])])))
-    lines.append(' '.join(str(ix[g]) for g in goal))
-    lines.append('%d %d' % (want, seed))
-    out = subprocess.run([SOLVER], input='\n'.join(lines) + '\n', capture_output=True,
-                         text=True, check=True).stdout.split()
+def run_solver(segs, goal, want, seed):
+    w, h = size(segs)
+    links = rules.links_from_segs(segs, w, h)
+    inp = '%d %d\n%s\n%d\n%s\n%d %d\n' % (
+        w, h, ' '.join(map(str, links)), len(goal),
+        ' '.join(str(y * w + x) for x, y in goal), want, seed)
+    out = subprocess.run([SOLVER], input=inp, capture_output=True, text=True,
+                         check=True).stdout.split()
     maxd, d = int(out[0]), int(out[1])
-    return maxd, d, [pts[int(i)] for i in out[2:]]
+    return maxd, d, [(int(v) % w, int(v) // w) for v in out[2:-1]]
 
 
 def tree_track(rng, nseg, loops, W=13, H=10):
@@ -168,28 +152,28 @@ def candidate(rng, nseg, loops, k):
 
 
 # (first level, balls, segments, loops, wanted par)
-PLAN = [(7, 2, (4, 5), (0, 1), 3), (11, 2, (4, 5), (0, 0), 4),
-        (15, 3, (5, 6), (0, 1), 5), (21, 3, (5, 6), (0, 0), 6),
-        (27, 3, (5, 6), (0, 0), 7), (33, 3, (5, 5), (0, 0), 8),
-        (39, 4, (6, 7), (0, 1), 8), (45, 4, (6, 7), (0, 1), 9),
-        (51, 4, (6, 7), (0, 0), 10), (57, 4, (6, 6), (0, 0), 11),
-        (63, 4, (6, 6), (0, 0), 12), (69, 5, (6, 7), (0, 1), 10),
-        (74, 5, (6, 7), (0, 0), 12), (78, 4, (6, 6), (0, 0), 14)]
+PLAN = [(7, 2, (4, 5), (0, 1), 3), (11, 2, (4, 5), (0, 1), 4),
+        (15, 3, (5, 5), (0, 1), 5), (21, 3, (5, 6), (0, 1), 6),
+        (27, 3, (5, 6), (0, 1), 7), (33, 3, (5, 6), (0, 1), 8),
+        (39, 3, (6, 7), (0, 1), 9), (45, 4, (5, 6), (0, 1), 10),
+        (51, 4, (6, 7), (0, 1), 11), (57, 4, (6, 7), (0, 1), 12),
+        (63, 4, (6, 7), (0, 1), 13), (69, 4, (6, 7), (0, 1), 14),
+        (74, 4, (6, 7), (0, 1), 15), (78, 4, (6, 7), (0, 1), 16)]
 
 
 def generate(n, rng):
     plan = [p for p in PLAN if p[0] <= n][-1]
     _, k, (s0, s1), (l0, l1), want = plan
     best = None
-    for attempt in range(60 if k < 5 else 12):
+    for attempt in range(80):
         c = candidate(rng, rng.randint(s0, s1), rng.randint(l0, l1), k)
         if not c: continue
         segs, adj, goal = c
-        maxd, d, start = run_solver(adj, goal, want, rng.randrange(1 << 30))
+        maxd, d, start = run_solver(segs, goal, want, rng.randrange(1 << 30))
         score = (min(d, want), -abs(len(adj) - 18))
         if best is None or score > best[0]:
             best = (score, segs, goal, start, d)
-        if d >= want and attempt >= 3:
+        if d >= want and attempt >= 5:
             break
     _, segs, goal, start, d = best
     cols = rng.sample(range(6), k)
@@ -201,10 +185,15 @@ def main():
     rng = random.Random(20261214)
     levels = []
     for i, lv in enumerate(HAND):
-        adj = points_and_adj(lv['segs'])
-        par = solve(adj, [(x, y) for x, y, c in lv['balls']], lv['targets'])
-        assert par, 'hand level %d not solvable' % (i + 1)
-        levels.append(dict(lv, par=par))
+        if 'want' in lv:
+            _, d, start = run_solver(lv['segs'], lv['targets'], lv['want'], 7 + i)
+            lv = dict(lv, balls=[(x, y, c) for (x, y), c in zip(start, lv['colours'])])
+        w, h = size(lv['segs'])
+        links = rules.links_from_segs(lv['segs'], w, h)
+        sol = rules.solve(links, w, [y * w + x for x, y, c in lv['balls']],
+                          [y * w + x for x, y in lv['targets']])
+        assert sol, 'hand level %d not solvable' % (i + 1)
+        levels.append(dict(lv, par=len(sol)))
     for n in range(len(HAND) + 1, 81):
         levels.append(generate(n, rng))
         print('.', end='', file=sys.stderr, flush=True)

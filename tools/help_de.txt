@@ -7,36 +7,36 @@ B Die Bildlaufleiste rechts benutzen oder die Knöpfe Seite hoch und Seite runte
 H WORUM GEHT ES?
 T Auf dem Spielfeld liegt eine Bahn aus geraden Linien mit Kreuzungen,
 T Ecken und Sackgassen. Auf der Bahn stehen bunte Kugeln, und kleine
-T Punkte in denselben Farben zeigen, wohin jede Kugel gehört.
-
-T Eine Kugel rollt entlang der Linien zu jedem Punkt, den sie erreichen
-T kann, ohne an einer anderen Kugel vorbeizumüssen. Kugeln können sich
-T nicht überholen. Ziel: jede Kugel steht auf dem Punkt ihrer Farbe.
-T Dann ist das Level geschafft. Steht eine Kugel auf ihrem Punkt, wird
+T Punkte in denselben Farben zeigen, wohin jede Kugel gehört. Ziel: jede
+T Kugel steht auf dem Punkt ihrer Farbe. Steht eine Kugel richtig, wird
 T ihre Mitte weiß.
 
-H BEDIENUNG MIT DER MAUS
-B Klick auf eine Kugel: sie wird ausgewählt (Rahmen um die Kugel).
-B Klick auf eine Stelle der Bahn: die ausgewählte Kugel rollt auf dem
-C kürzesten freien Weg dorthin. Ist der Weg versperrt, passiert nichts.
-B Ist das Level geschafft, geht es mit einem Klick weiter.
+H ANSCHIEBEN
+T Man schiebt immer ALLE Kugeln zugleich in eine Richtung. Jede Kugel
+T rollt so weit, wie sie kann:
+B Sie rollt nur los, wenn an ihrer Stelle eine Linie in diese Richtung
+C führt.
+B Unterwegs nimmt sie die Schieberichtung, wenn möglich, sonst rollt sie
+C geradeaus weiter, und in einer Ecke folgt sie der Linie um die Ecke.
+C Zurück rollt sie nie.
+B Sie bleibt an einer Kreuzung ohne passende Linie stehen, am Ende einer
+C Sackgasse, vor einer stehenden Kugel und vor einer Kugel, die ihr
+C entgegenkommt. Wollen zwei Kugeln auf dieselbe Stelle, kommt die erste
+C (in der Reihe rechts oben) zuerst.
+B In einem Ring hält sie an, bevor sie eine Stelle zum zweiten Mal
+C erreicht.
+T Jeder Schub, bei dem sich etwas bewegt, ist ein Zug. Rechts stehen die
+T Züge, die kleinste mögliche Zugzahl (Optimal) und dein Rekord.
 
-H BEDIENUNG MIT DER TASTATUR
-B Tab oder Leertaste: die nächste Kugel auswählen; 1 bis 5 wählen eine
-C Kugel direkt.
-B Pfeiltasten: die ausgewählte Kugel rollt einen Schritt, wenn dort eine
-C Linie ist und der Platz frei ist.
+H BEDIENUNG
+B Pfeiltasten: alle Kugeln in diese Richtung schieben.
+B Die vier Pfeilknöpfe rechts unten: ebenso.
+B Klick auf das Spielfeld: Schub zu der Seite, auf die man geklickt hat,
+C von der Mitte der Bahn aus gesehen (links, rechts, oben oder unten).
 B U oder Rückschritt: den letzten Zug zurücknehmen.
 B R: das Level neu starten.
 B N: nächstes Level (wenn es schon freigeschaltet ist). P: voriges Level.
-B Leertaste oder Eingabe nach einem geschafften Level: weiter.
-
-H ZÜGE ZÄHLEN
-T Ein Zug zählt, sobald eine andere Kugel losrollt als zuletzt. Rollt
-T dieselbe Kugel mehrmals hintereinander, ist das ein einziger Zug.
-T Rechts stehen die Züge, die kleinste mögliche Zugzahl (Optimal) und
-T dein bester Versuch (Rekord). „Zug zurück“ nimmt den ganzen letzten
-T Zug zurück.
+B Klick, Leertaste oder Eingabe nach einem geschafften Level: weiter.
 
 H MENÜS UND KNÖPFE
 B Spiel > Neu starten: das Level noch einmal von vorn.
@@ -48,15 +48,15 @@ B Level: erstes, voriges, nächstes oder höchstes freigeschaltetes Level.
 B Die Knöpfe unter den Menüs: Neu starten, Zug zurück und Nächstes Level.
 
 H LEVEL UND SPIELSTAND
-T Es gibt 80 Level. Die ersten sind nach den ersten Rätseln von SARKWO
-T auf dem iPad gebaut, die weiteren werden größer und kniffliger: mehr
-T Kugeln, engere Bahnen und bis zu 14 Züge. Jedes Level ist lösbar. Ein
-T geschafftes Level schaltet das nächste frei. Spielstand und Rekorde
-T stehen in GEOWORKS\STATE\SARKWO.SAV.
+T Es gibt 80 Level. Die ersten nutzen die Bahnen der ersten Rätsel von
+T SARKWO auf dem iPad, die weiteren werden kniffliger: mehr Kugeln und bis
+T zu 16 Züge. Jedes Level ist lösbar. Ein geschafftes Level schaltet das
+T nächste frei. Spielstand und Rekorde stehen in
+T GEOWORKS\STATE\SARKWO.SAV.
 
 H TIPPS
-B Sackgassen sind Parkplätze: eine Kugel, die im Weg steht, kurz dorthin
-C schieben.
-B Bei Punkten tief in einer Sackgasse kommt es auf die Reihenfolge an:
-C die Kugel für den hintersten Punkt muss zuerst hinein.
-B Ringe aus Linien erlauben es, zwei Kugeln aneinander vorbeizubringen.
+B Oft muss eine Kugel erst in eine Sackgasse, damit die anderen an ihr
+C vorbeikommen.
+B Kugeln an einer Kreuzung bleiben stehen, während andere weiterrollen –
+C so lassen sich Abstände ändern.
+B „Zug zurück“ kostet nichts: ausprobieren lohnt sich.

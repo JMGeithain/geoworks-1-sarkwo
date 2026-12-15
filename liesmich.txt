@@ -1,20 +1,19 @@
-Sarkwo fuer GeoWorks 1 - Version 1.0
+Sarkwo fuer GeoWorks 1 - Version 1.1
 ====================================
 
 Denkspiel nach SARKWO Puzzles (iPad): Bunte Kugeln stehen auf einer Bahn
-aus Linien mit Kreuzungen und Sackgassen. Eine Kugel rollt entlang der
-Linien, kann aber keine andere Kugel ueberholen. Ziel: jede Kugel auf den
-kleinen Punkt ihrer Farbe bringen - mit moeglichst wenigen Zuegen.
+aus Linien mit Kreuzungen und Sackgassen. Ein Schub in eine Richtung
+bewegt ALLE Kugeln gleichzeitig, jede so weit sie kann. Ziel: jede Kugel
+auf den kleinen Punkt ihrer Farbe - mit moeglichst wenigen Zuegen.
 
 Installation
   GeoWorks beenden, SARKWO.GEO nach GEOWORKS\WORLD kopieren, GeoWorks
   starten und im GeoManager "Sarkwo" doppelklicken.
 
 Bedienung
-  Klick auf Kugel    Kugel waehlen (Rahmen)
-  Klick auf Bahn     Kugel rollt dorthin, wenn der Weg frei ist
-  Tab/Leertaste/1-5  Kugel waehlen
-  Pfeiltasten        Kugel einen Schritt rollen
+  Pfeiltasten        alle Kugeln in diese Richtung schieben
+  Pfeilknoepfe       ebenso (rechts unten)
+  Klick aufs Feld    Schub zur geklickten Seite (von der Mitte aus)
   U / Rueckschritt   Zug zurueck
   R                  Level neu starten
   N / P              naechstes / voriges Level
@@ -23,7 +22,7 @@ Bedienung
 Menues: Spiel (Neu starten, Zug zurueck, Info, Verlassen), Level (Erstes,
 Voriges, Naechstes, Hoechstes), Hilfe.
 
-80 Level, von 1 Kugel bis 5 Kugeln und bis zu 14 Zuegen; jedes ist loesbar,
+80 Level, von 1 Kugel bis 4 Kugeln und bis zu 16 Zuegen; jedes ist loesbar,
 rechts steht die kleinste moegliche Zugzahl. Spielstand und Rekorde stehen
 in GEOWORKS\STATE\SARKWO.SAV.
 

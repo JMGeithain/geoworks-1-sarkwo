@@ -5,34 +5,33 @@ B Use the scroll bar on the right or the buttons Page Up and Page Down at the bo
 H WHAT IS IT ABOUT?
 T The board holds a track of straight lines with crossings, corners and
 T dead ends. Coloured balls stand on the track, and small dots of the
-T same colours show where each ball belongs.
+T same colours show where each ball belongs. Goal: every ball stands on
+T the dot of its colour. A ball on its own dot gets a white centre.
 
-T A ball rolls along the lines to any point it can reach without having
-T to pass another ball. Balls cannot overtake each other. Goal: every
-T ball stands on the dot of its colour. Then the level is solved. A ball
-T on its own dot gets a white centre.
+H PUSHING
+T You always push ALL balls at once in one direction. Every ball rolls
+T as far as it can:
+B It only starts if a line leads from its place in that direction.
+B On the way it takes the pushed direction if it can, otherwise it rolls
+C straight on, and at a corner it follows the line round the corner. It
+C never rolls back.
+B It stops at a crossing without a fitting line, at the end of a dead
+C end, before a ball that has stopped and before a ball coming towards
+C it. When two balls want the same place, the first one (in the row at
+C the top right) goes first.
+B In a ring it stops before reaching a place for the second time.
+T Every push that moves something is one move. On the right you see your
+T moves, the fewest moves possible (Optimal) and your best result.
 
-H USING THE MOUSE
-B Click a ball: it is selected (frame around the ball).
-B Click a place on the track: the selected ball rolls there on the
-C shortest free way. If the way is blocked, nothing happens.
-B When the level is solved, a click goes on.
-
-H USING THE KEYBOARD
-B Tab or Space: select the next ball; 1 to 5 select a ball directly.
-B Arrow keys: the selected ball rolls one step if there is a line and
-C the place is free.
+H CONTROLS
+B Arrow keys: push all balls that way.
+B The four arrow buttons at the bottom right: the same.
+B Click on the board: push towards the side you clicked, seen from the
+C middle of the track (left, right, up or down).
 B U or Backspace: undo the last move.
 B R: restart the level.
 B N: next level (when it is unlocked). P: previous level.
-B Space or Enter after a solved level: go on.
-
-H COUNTING MOVES
-T A move counts as soon as a different ball starts rolling than last
-T time. When the same ball rolls several times in a row, that is one
-T move. On the right you see your moves, the fewest moves possible
-T (Optimal) and your best result (Your best). "Undo Move" takes back
-T the whole last move.
+B Click, Space or Enter after a solved level: go on.
 
 H MENUS AND BUTTONS
 B Game > Restart Level: play the level again from the start.
@@ -44,15 +43,15 @@ B Level: first, previous, next or highest unlocked level.
 B The buttons below the menus: Restart Level, Undo Move and Next Level.
 
 H LEVELS AND PROGRESS
-T There are 80 levels. The first ones follow the first puzzles of
-T SARKWO on the iPad, the later ones get bigger and trickier: more balls,
-T tighter tracks and up to 14 moves. Every level can be solved. A solved
-T level unlocks the next one. Progress and best results are kept in
+T There are 80 levels. The first ones use the tracks of the first
+T puzzles of SARKWO on the iPad, the later ones get trickier: more balls
+T and up to 16 moves. Every level can be solved. A solved level unlocks
+T the next one. Progress and best results are kept in
 T GEOWORKS\STATE\SARKWOEN.SAV.
 
 H TIPS
-B Dead ends are parking spaces: push a ball that is in the way in there
-C for a moment.
-B For dots deep inside a dead end the order matters: the ball for the
-C innermost dot has to go in first.
-B Rings of lines let two balls get past each other.
+B Often one ball has to go into a dead end first so the others can get
+C past it.
+B Balls at a crossing stay where they are while others roll on – that is
+C how gaps change.
+B Undo costs nothing: trying things out pays.
