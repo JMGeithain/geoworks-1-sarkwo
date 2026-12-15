@@ -16,15 +16,13 @@ T Man schiebt immer ALLE Kugeln zugleich in eine Richtung. Jede Kugel
 T rollt so weit, wie sie kann:
 B Sie rollt nur los, wenn an ihrer Stelle eine Linie in diese Richtung
 C führt.
-B Unterwegs nimmt sie die Schieberichtung, wenn möglich, sonst rollt sie
-C geradeaus weiter, und in einer Ecke folgt sie der Linie um die Ecke.
-C Zurück rollt sie nie.
-B Sie bleibt an einer Kreuzung ohne passende Linie stehen, am Ende einer
-C Sackgasse, vor einer stehenden Kugel und vor einer Kugel, die ihr
-C entgegenkommt. Wollen zwei Kugeln auf dieselbe Stelle, kommt die erste
-C (in der Reihe rechts oben) zuerst.
-B In einem Ring hält sie an, bevor sie eine Stelle zum zweiten Mal
-C erreicht.
+B Sie rollt nur geradeaus in die Schieberichtung, nie um eine Ecke. Sie
+C hält dort, wo die Linie in diese Richtung nicht weitergeht: an einer
+C Ecke, an einer Kreuzung oder am Ende einer Sackgasse.
+B Sie hält vor einer Kugel, die schon steht: die vorderen Kugeln halten
+C die hinteren auf. Bleibt eine Kugel so an einer Ecke oder Kreuzung
+C stehen, kann sie beim nächsten Schub in eine andere Richtung weiter –
+C die andere Kugel vielleicht nicht.
 T Jeder Schub, bei dem sich etwas bewegt, ist ein Zug. Rechts stehen die
 T Züge, die kleinste mögliche Zugzahl (Optimal) und dein Rekord.
 
@@ -57,6 +55,6 @@ T GEOWORKS\STATE\SARKWO.SAV.
 H TIPPS
 B Oft muss eine Kugel erst in eine Sackgasse, damit die anderen an ihr
 C vorbeikommen.
-B Kugeln an einer Kreuzung bleiben stehen, während andere weiterrollen –
-C so lassen sich Abstände ändern.
+B Eine Kugel kann eine andere an einer Kreuzung aufhalten, damit diese
+C beim nächsten Schub abbiegen kann.
 B „Zug zurück“ kostet nichts: ausprobieren lohnt sich.

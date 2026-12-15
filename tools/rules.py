@@ -4,16 +4,14 @@ Points are numbered row by row (index = y * width + x); links[p] is a bit set:
 1 right, 2 up, 4 left, 8 down. A push in direction D moves all balls at the
 same time, one point per tick, each as far as it can:
 
-* A ball starts only if its point has a line in direction D.
-* At every point the ball takes the first free choice of: D, then straight on
-  (its heading), then - at a corner with just two lines - the other line.
-  It never turns back. Otherwise it stops (junction or dead end).
-* It stops before a point it has already passed during this push (rings).
-* It stops before a ball that has stopped, and before a ball coming towards
-  it. When two balls want the same point, the one with the lower number goes
-  first and the other stops. A ball may follow a moving ball (train).
-  These checks are repeated until nothing changes; a stopped ball stays
-  stopped until the next push.
+* A ball rolls straight on in direction D only, it never turns round a
+  corner. It stops where the line does not go on in direction D (corner,
+  junction without that line, end of a dead end).
+* It stops before a ball that has stopped (balls in front hold back the ones
+  behind them); a ball may follow a ball that is still rolling. A ball held
+  back at a corner or crossing can take another direction with the next push.
+  The checks (also: a ball coming towards it, two balls wanting the same
+  point - the lower number goes first) repeat until nothing changes.
 
 A push counts as one move when at least one ball moved.
 Copyright 2026 Johannes Möller, Syhra - Apache License 2.0"""
@@ -41,14 +39,8 @@ def push(links, w, pos, D, trace=None):
             p, h = pos[i], head[i]
             back = h ^ 2
             ch = None
-            for c in (D, h):
-                if c != back and links[p] & BIT[c]:
-                    ch = c
-                    break
-            if ch is None and bin(links[p]).count('1') == 2:
-                for c in range(4):
-                    if c != back and links[p] & BIT[c]:
-                        ch = c
+            if links[p] & BIT[D]:
+                ch = D
             if ch is None:
                 moving[i] = False
                 continue

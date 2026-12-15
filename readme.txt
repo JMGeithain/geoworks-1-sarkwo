@@ -1,9 +1,9 @@
-Sarkwo EN for GeoWorks 1 - Version 1.1
+Sarkwo EN for GeoWorks 1 - Version 1.2
 ======================================
 
 Puzzle game after SARKWO Puzzles (iPad): coloured balls stand on a track
 of lines with crossings and dead ends. A push in one direction moves ALL
-balls at once, each as far as it can. Goal: every ball onto the small dot
+balls at once, each straight on as far as it can. Goal: every ball onto the small dot
 of its colour - with as few moves as possible.
 
 Installation

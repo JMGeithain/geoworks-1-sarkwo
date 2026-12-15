@@ -12,14 +12,12 @@ H PUSHING
 T You always push ALL balls at once in one direction. Every ball rolls
 T as far as it can:
 B It only starts if a line leads from its place in that direction.
-B On the way it takes the pushed direction if it can, otherwise it rolls
-C straight on, and at a corner it follows the line round the corner. It
-C never rolls back.
-B It stops at a crossing without a fitting line, at the end of a dead
-C end, before a ball that has stopped and before a ball coming towards
-C it. When two balls want the same place, the first one (in the row at
-C the top right) goes first.
-B In a ring it stops before reaching a place for the second time.
+B It rolls straight on in the pushed direction only, never round a
+C corner. It stops where the line does not go on that way: at a corner,
+C at a crossing or at the end of a dead end.
+B It stops before a ball that is already standing: the balls in front
+C hold back the ones behind. A ball held back at a corner or crossing can
+C go another way with the next push – the other ball perhaps not.
 T Every push that moves something is one move. On the right you see your
 T moves, the fewest moves possible (Optimal) and your best result.
 
@@ -52,6 +50,6 @@ T GEOWORKS\STATE\SARKWOEN.SAV.
 H TIPS
 B Often one ball has to go into a dead end first so the others can get
 C past it.
-B Balls at a crossing stay where they are while others roll on – that is
-C how gaps change.
+B One ball can hold another one back at a crossing so that it can turn
+C with the next push.
 B Undo costs nothing: trying things out pays.

@@ -1,9 +1,9 @@
-Sarkwo fuer GeoWorks 1 - Version 1.1
+Sarkwo fuer GeoWorks 1 - Version 1.2
 ====================================
 
 Denkspiel nach SARKWO Puzzles (iPad): Bunte Kugeln stehen auf einer Bahn
 aus Linien mit Kreuzungen und Sackgassen. Ein Schub in eine Richtung
-bewegt ALLE Kugeln gleichzeitig, jede so weit sie kann. Ziel: jede Kugel
+bewegt ALLE Kugeln gleichzeitig, jede geradeaus so weit sie kann. Ziel: jede Kugel
 auf den kleinen Punkt ihrer Farbe - mit moeglichst wenigen Zuegen.
 
 Installation

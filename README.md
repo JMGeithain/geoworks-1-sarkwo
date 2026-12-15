@@ -1,4 +1,4 @@
-# Sarkwo für GeoWorks 1 – Version 1.1
+# Sarkwo für GeoWorks 1 – Version 1.2
 
 *English edition: **Sarkwo EN** (`SARKWOEN.GEO`), see [readme.txt](readme.txt).*
 
@@ -22,13 +22,12 @@ rollt so weit sie kann:
 
 - Eine Kugel rollt nur los, wenn an ihrer Stelle eine Linie in die
   Schieberichtung führt.
-- Unterwegs nimmt sie die Schieberichtung, wenn möglich, sonst geradeaus,
-  in einer Ecke folgt sie der Linie; zurück rollt sie nie. An einer
-  Kreuzung ohne passende Linie und am Ende einer Sackgasse bleibt sie stehen.
-- Sie hält vor einer stehenden Kugel und vor einer entgegenkommenden;
-  wollen zwei auf dieselbe Stelle, hat die erste Kugel Vorrang. Hinter einer
-  rollenden Kugel darf sie folgen.
-- In einem Ring hält sie, bevor sie eine Stelle zum zweiten Mal erreicht.
+- Sie rollt nur geradeaus in die Schieberichtung, nie um eine Ecke, und
+  hält, wo die Linie in diese Richtung nicht weitergeht (Ecke, Kreuzung,
+  Ende einer Sackgasse).
+- Sie hält vor einer Kugel, die schon steht – die vorderen Kugeln halten die
+  hinteren auf. Bleibt eine Kugel so an einer Ecke oder Kreuzung stehen,
+  kann sie beim nächsten Schub in eine andere Richtung weiter.
 
 Jeder Schub, der etwas bewegt, ist ein Zug. Rechts stehen Züge, die
 kleinste mögliche Zugzahl (*Optimal*) und der eigene *Rekord*. Die Regeln
@@ -111,8 +110,8 @@ doppelklicken.
 
 ## Stand
 
-Version 1.1 (Build `20261215-SRKW2`): Spielprinzip auf Anschieben aller
-Kugeln umgestellt, neue Level, Pfeilknöpfe. Im 8086-Emulator geprüft, in
+Version 1.2 (Build `20261215-SRKW3`): Kugeln rollen nur geradeaus (nicht
+um Ecken), neue Level. Version 1.1: Anschieben aller Kugeln, Pfeilknöpfe. Im 8086-Emulator geprüft, in
 GeoWorks 1.28 noch nicht. Annahmen im Code:
 
 - Die Kugeln rollen Bild für Bild mit eigenem GState

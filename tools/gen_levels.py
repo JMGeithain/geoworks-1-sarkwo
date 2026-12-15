@@ -4,7 +4,7 @@
 A level is a track of straight horizontal and vertical segments on a grid
 of points. Balls sit on points; every ball has a target point of its own
 colour. A push in one direction moves all balls at once, each as far as it
-can (rules in tools/rules.py). Levels 1-6 use the tracks of the first iPad
+can, straight on only (rules in tools/rules.py). Levels 1-6 use the tracks of the first iPad
 levels of SARKWO, levels 7-80 are generated: random tracks of lines hung onto
 each other (dead ends, few rings), targets mostly at dead ends. tools/solver.c
 computes every push of every position and searches backwards from the goal,
@@ -47,7 +47,7 @@ HAND = [
     # 6: swap on the loop (iPad level 7)
     dict(segs=[(0, 0, 4, 0), (4, 0, 4, 3), (0, 1, 6, 1), (6, 0, 6, 3),
                (4, 3, 6, 3)],
-         balls=[(2, 0, GREEN), (1, 1, YELLOW)], targets=[(0, 1), (0, 0)]),
+         colours=[GREEN, YELLOW], targets=[(0, 1), (0, 0)], want=4),
 ]
 
 

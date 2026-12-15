@@ -32,11 +32,8 @@ static void push(int *pos, int D) {
         for (int i = 0; i < K; i++) {
             if (!moving[i]) continue;
             int p = pos[i], h = head[i], back = h ^ 2, ch = -1;
-            if (D != back && (links[p] & BIT[D])) ch = D;
-            else if (h != back && (links[p] & BIT[h])) ch = h;
-            else if (popc(links[p]) == 2)
-                for (int c = 0; c < 4; c++)
-                    if (c != back && (links[p] & BIT[c])) ch = c;
+            (void)h; (void)back;
+            if (links[p] & BIT[D]) ch = D;      /* straight on only */
             if (ch < 0) { moving[i] = 0; continue; }
             int q = p + delta(ch);
             if (seen[i][q]) { moving[i] = 0; continue; }

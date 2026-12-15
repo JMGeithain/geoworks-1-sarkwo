@@ -7,7 +7,7 @@
 ; Rules (after the iPad puzzle game SARKWO): a track of straight lines with
 ; junctions and dead ends. Coloured balls sit on the track, small dots of the
 ; same colours mark their targets. A push in one direction moves ALL balls at
-; the same time, each as far as it can (details at push_dir and in
+; the same time, each straight on as far as it can (details at push_dir and in
 ; tools/rules.py). Goal: every ball on its own dot; every push that moves
 ; something is one move. The 80 levels come from tools/gen_levels.py
 ; (app/levels.inc) with their minimal number of pushes.
@@ -341,7 +341,7 @@ info_tab:
  db 'Sarkwo',0
  db 12
  dw 24
- db 'Version 1.1',0
+ db 'Version 1.2',0
  db 1
  dw 46
 %ifdef LANG_EN
@@ -388,7 +388,7 @@ info_tab:
 %endif
  db 10
  dw 242
- db 'Build: 20261215-SRKW2',0
+ db 'Build: 20261215-SRKW3',0
  db 0
 
 ; ---------------------------------------------------------------- menus
@@ -646,13 +646,14 @@ click_won:
 ; AL = direction (0 right, 1 up, 2 left, 3 down). All balls move at the same
 ; time, one point per tick, each as far as it can. The rules are the same as
 ; in tools/rules.py (reference for the level generator and the tests):
-;  - a ball starts only if its point has a line in the pushed direction;
-;  - at every point it takes the first possible of: the pushed direction,
-;    straight on, the other line of a corner; never back; else it stops;
-;  - it stops before a point it already passed in this push (rings);
-;  - it stops before a stopped ball and before a ball coming towards it;
-;    when two balls want the same point the lower number goes first.
-;    These checks repeat until nothing changes.
+;  - a ball rolls straight on in the pushed direction only, never round a
+;    corner; it stops where the line does not go on that way;
+;  - it stops before a stopped ball (the balls in front hold back the ones
+;    behind them); it may follow a ball that still rolls. A ball held back
+;    at a corner or crossing can go another way with the next push;
+;  - (also a ball coming towards it and two balls wanting the same point,
+;    the lower number first - kept from the general rules, cannot happen
+;    when all roll the same way.) These checks repeat until nothing changes.
 push_dir:
  cmp byte [cs:won],0
  jne .ret0
@@ -706,25 +707,8 @@ push_dir:
  mov dh,[cs:head+si]
  xor dh,2                        ; DH = back
  mov al,[cs:pd]
- call may_go
+ call may_go                     ; straight on in the pushed direction only
  jnc .chosen
- mov al,[cs:head+si]
- call may_go
- jnc .chosen
- mov al,dl
- and ax,0x0f
- push bx
- mov bx,ax
- mov al,[cs:popcnt+bx]
- pop bx
- cmp al,2
- jne .stop
- mov al,3                        ; corner: the other line (not back)
-.corner:
- call may_go
- jnc .chosen
- dec al
- jns .corner
 .stop:
  mov byte [cs:moving+si],0
  jmp .cnext
