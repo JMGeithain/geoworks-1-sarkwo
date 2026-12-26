@@ -25,6 +25,20 @@
 ;    resident, so the game state lives in CS-relative variables at the end.
 ;  * Circles are drawn as one-pixel GrFillRect rows (no ellipse fill in the
 ;    ABI inventory).
+; ---------------------------------------------------------------------------
+; Lesehilfe (deutsch, ergaenzt): Wie bei Net besitzt der Prozess nur den
+; Info-Dialog, das Spiel selbst ist ein Vis-Objekt (Tabelle vis_class_table:
+; Zeichnen, Expose, Tasten, Maus, Menuepunkte
+; erstes/voriges/naechstes/hoechstes Level, Neustart, Zug zurueck). VIS_ENTER
+; sichert DS:SI des Objekts in V_ODS/V_OSI und stellt DS auf die Prozessdaten;
+; vis_ret/vis_super stellen beides wieder her. Der Zustand steht CS-relativ am
+; Dateiende: links[] traegt je Punkt die Bahnenden als Bits (1 rechts, 2 oben,
+; 4 links, 8 unten), occ[] die Kugelnummer+1 auf einem Punkt (0 = frei), tgt[]
+; ebenso das Ziel. bpos/bcol/tpos sind Position, Farbe und Ziel je Kugel.
+; start_level liest ein Level aus levels.inc, push_dir ist der eigentliche
+; Schub mit Animation, after_move prueft den Gewinn, undo holt die Positionen
+; vor dem letzten Schub zurueck.
+; ---------------------------------------------------------------------------
 %include "ensemble12.inc"
 %include "lang.inc"
 %define PROCESS_CLASS 0x40
@@ -72,6 +86,9 @@
 %define VIS_RES   11
 %define VIS_CHUNK 0x22
 
+; VIS_ENTER/FILL wie in Net: Objektadresse sichern, DS auf die Prozessdaten
+; stellen; Spielvariablen bleiben CS-relativ. FILL ist die Abkuerzung fuer
+; fill_rect mit vier Konstanten.
 %macro VIS_ENTER 0
  mov [es:V_ODS],ds
  mov [es:V_OSI],si
@@ -95,6 +112,9 @@ G1_METHOD 0x0049, info_exposed
 G1_METHOD 0x007b, info_kbd
 G1_METHOD 0x0c03, info_menu
 G1_METHOD 0x0c04, info_ok
+; Methodentabelle des Vis-Objekts: Nachrichtennummern und Handler in gleicher
+; Reihenfolge. 0C10h..0C13h sind die Level-Menues, 0C20h/0C21h Neustart und
+; Zug zurueck; die Nummern muessen zur Oberflaeche in postbuild.pl passen.
 vis_class_table:
  db 'G1VISCLS'
  dw 10
@@ -105,6 +125,10 @@ vis_class_table:
  dw m_first,m_prev,m_next,m_max
  dw m_restart,m_undo
 
+; Prozess oeffnen/schliessen/anhaengen: V_WIN loeschen, damit vor dem ersten
+; Zeichnen niemand malt, sonst an die Oberklasse weiter. view_closed
+; unterscheidet per V_INFO, ob nur der Info-Dialog oder das Hauptfenster
+; geschlossen wurde.
 app_open:
  push es
  pop ds
@@ -392,6 +416,11 @@ info_tab:
  db 0
 
 ; ---------------------------------------------------------------- menus
+; Level-Menues: Erstes/voriges/naechstes/hoechstes Level setzen level und
+; fallen in m_level_set durch, das den Fortschritt speichert (damit das Spiel
+; beim naechsten Start hier weitergeht) und das Level neu aufbaut. Neustart
+; speichert nicht, weil sich das Level nicht geaendert hat. can_next meldet
+; per CF, ob das naechste Level schon freigeschaltet ist (level < maxlevel).
 m_first:
  VIS_ENTER
  mov word [cs:level],1
@@ -439,6 +468,10 @@ can_next:
  ret
 
 ; ---------------------------------------------------------------- vis
+; Zeichnen: V_WIN=1 erlaubt redraw/panel_now das Malen. Beim ersten Mal wird
+; Fortschritt geladen und das Level aufgebaut; DI (GState) liegt solange auf
+; dem Stapel. vis_exposed gibt die Nachricht an die Oberklasse weiter, die
+; MSG_VIS_DRAW ausloest.
 vis_draw:
  VIS_ENTER
  mov word [V_WIN],1
@@ -473,6 +506,12 @@ vis_super:
  KCALL 489
  retf
 
+; Tasten: Loslassen/Statustasten ignorieren. Pfeile schieben alle Kugeln in
+; diese Richtung (Nummern 0 rechts, 1 oben, 2 links, 3 unten),
+; Eingabe/Leertaste geht nach einem Gewinn ins naechste Level, Ruecktaste/U
+; nimmt den Zug zurueck, R startet das Level neu, N/P wechseln das Level (N
+; nur wenn freigeschaltet). Behandelte Tasten melden 8000h, der Rest geht an
+; die Oberklasse.
 vis_kbd_char:
  VIS_ENTER
  test dl,0x81                    ; ignore key releases (see Snake)
@@ -557,6 +596,12 @@ vis_kbd_char:
 ; Left button. On the arrow pad in the panel: push that way. On the board:
 ; push towards the side of the click, seen from the middle of the track
 ; (the larger of the horizontal and vertical distance decides).
+; Maus: Nach einem Gewinn fuehrt jeder Klick weiter. Sonst entscheidet die
+; X-Position: Rechts von PX liegt das Pfeilfeld der Seitenleiste, die Zelle
+; (3x3) wird per padmap in eine Richtung uebersetzt, Ecken und Mitte (0FFh)
+; tun nichts. Auf dem Feld entscheidet die groessere der beiden Abweichungen
+; von der Feldmitte, ob waagerecht oder senkrecht geschoben wird, das
+; Vorzeichen gibt die Richtung.
 vis_start_select:
  VIS_ENTER
  cmp byte [cs:won],0
@@ -654,6 +699,17 @@ click_won:
 ;  - (also a ball coming towards it and two balls wanting the same point,
 ;    the lower number first - kept from the general rules, cannot happen
 ;    when all roll the same way.) These checks repeat until nothing changes.
+; Der Schub in vier Schritten je Takt: 1) Jede Kugel, die in Schub- richtung
+; eine Bahn hat, waehlt ihren naechsten Punkt (want/wdir); seen[] je Kugel
+; verhindert, dass eine Kugel einen Punkt zweimal besucht und im Kreis laeuft.
+; 2) Blockaden aufloesen, bis sich nichts mehr aendert: Wer auf eine stehende
+; Kugel, eine entgegen- kommende oder denselben Punkt wie eine niedrigere
+; Kugel will, bleibt stehen; das kann weitere Kugeln hinter ihm stoppen,
+; deshalb die Wiederholung. 3) Erst alle alten Punkte freigeben (occ
+; loeschen), dann alle neuen besetzen, damit Nachruecken in einen gerade frei
+; gewordenen Punkt geht. 4) Nur alte und neue Punkte der bewegten Kugeln neu
+; malen und kurz schlafen (2 Ticks, Erfahrungswert), dann der naechste Takt.
+; upos sichert vor dem ersten Takt die Ausgangspositionen fuer undo.
 push_dir:
  cmp byte [cs:won],0
  jne .ret0
@@ -838,6 +894,11 @@ push_dir:
 .slept:
  jmp .tick
 
+; Schub vorbei: Hat sich nichts bewegt, war es kein Zug und es wird nichts
+; gezaehlt. Sonst kommen die Ausgangspositionen als ein Eintrag (MAXB Byte)
+; auf den Undo-Stapel; ist er voll (UMAX Eintraege), faellt der aelteste
+; Eintrag durch Verschieben heraus. Die Zugzahl steigt, gedeckelt bei 999 fuer
+; die Anzeige.
 .finished:
  cmp byte [cs:pmoved],0
  je .ret0
@@ -890,6 +951,11 @@ may_go:
  ret
 
 ; After a push: solved? Then remember the result and unlock.
+; Nach jedem zaehlenden Schub: Steht jede Kugel auf ihrem Ziel (bpos gegen
+; tpos), ist das Level geschafft. Die Zugzahl wird auf 255 gedeckelt in best[]
+; uebernommen, wenn sie besser ist (0 heisst noch nie geschafft), das naechste
+; Level freigeschaltet (hoechstens NLEVELS) und alles gespeichert. Sonst wird
+; nur die Seitenleiste neu gemalt, das Feld stimmt schon.
 after_move:
  xor bx,bx
 .l:
@@ -931,6 +997,11 @@ after_move:
  jmp panel_now
 
 ; U, Backspace, menu: the positions before the last push come back.
+; Zug zurueck: Obersten Eintrag vom Undo-Stapel holen, erst alle Kugeln aus
+; occ austragen, dann die alten Positionen eintragen; in zwei Durchlaeufen,
+; damit keine Kugel die andere ueberschreibt. Zugzahl sinkt, ein etwaiger
+; Gewinn wird zurueckgenommen, dann alles neu zeichnen. Leerer Stapel tut
+; nichts.
 undo:
  mov bx,[cs:usp]
  or bx,bx
@@ -973,6 +1044,12 @@ undo:
 .ret:
  ret
 
+; Neu zeichnen ausserhalb von MSG_VIS_DRAW wie in Net: GState auf die Sicht
+; holen, MSG_VIS_DRAW ans eigene Objekt schicken (GEOS setzt die
+; Clipping-Region), GState zerstoeren. V_ODS/V_OSI werden gerettet, weil der
+; verschachtelte Aufruf VIS_ENTER erneut macht. gs_begin/gs_end sind die
+; schlanke Variante fuer Animationsbilder und die Seitenleiste: GState holen,
+; malen, zerstoeren, und die gesicherten Objektregister wiederherstellen.
 redraw:
  cmp word [V_WIN],0
  je .done
@@ -1064,6 +1141,16 @@ idx_of:
 ; ---------------------------------------------------------------- levels
 ; Reads level [level] from levels.inc: track links, balls, targets, par;
 ; then the size of the points and the colour theme.
+; Level aufbauen: links/occ/tgt leeren, ueber level_tab den Datensatz holen
+; (Spalten, Zeilen, Zahl der Bahnabschnitte). Jeder Abschnitt wird mit
+; lay_segment in links-Bits verwandelt. Danach Kugeln (Spalte, Zeile, Farbe)
+; und Ziele (Spalte, Zeile) eintragen; occ/tgt bekommen Kugelnummer+1, damit 0
+; frei heisst. par ist die kleinste Zugzahl aus dem Generator. Geometrie:
+; pitch ist der Punktabstand, der in BAW x BAH passt, hoechstens MAXPITCH; das
+; Feld wird darin zentriert. Radien und Liniendicke sind Bruchteile von pitch
+; (Gestaltungswerte, Mindestgroesse 2), damit kleine Level gross und grosse
+; Level lesbar bleiben. Das Farbthema wechselt mit level mod 4 durch die
+; themes-Tabelle.
 start_level:
  mov cx,MAXN
  xor bx,bx
@@ -1221,6 +1308,11 @@ start_level:
  ret
 
 ; [cs:si] = x1, y1, x2, y2: links the points along the segment.
+; Einen geraden Bahnabschnitt eintragen: Aus Anfangs- und Endpunkt Richtung
+; und Laenge bestimmen (nur waagerecht oder senkrecht), dann Schritt fuer
+; Schritt dem Punkt das Bit in Laufrichtung und dem Nachbarpunkt das Gegenbit
+; geben, damit die Bahn von beiden Seiten befahrbar ist und Ecken/Kreuzungen
+; von selbst entstehen, wo Abschnitte sich treffen.
 lay_segment:
  mov al,[cs:si+1]
  mov ah,[cs:si]
@@ -1335,6 +1427,11 @@ big_font:
  jmp set_font
 
 ; Filled disc at (ccx, ccy), AX = radius, BL = colour. Drawn in rows.
+; Gefuellte Scheibe ohne Ellipsen-Fuellung des Kerns: Zeile fuer Zeile von -r
+; bis +r; aus dem Kreisgesetz wird die halbe Zeilen- breite gesucht, indem CX
+; von r abwaerts geht, bis CX*CX in den Rest r*r+r-dy*dy passt. Das +r macht
+; kleine Scheiben runder (Erfahrungswert). Jede Zeile ist ein ein Pixel hohes
+; Rechteck. Nur Multiplikationen, keine Wurzel, wie es der 8086-Code braucht.
 disc:
  mov [cs:crad],ax
  mov al,bl
@@ -1378,6 +1475,14 @@ disc:
 
 ; BX = point index: its square as it is now (background, line pieces,
 ; junction dot, target dot, ball, selection frame). DI = GState.
+; Einen Punkt komplett malen: Aus dem Index Spalte/Zeile, daraus Zellursprung
+; gx/gy, Mitte ccx/ccy und Linienrand lx/ly ableiten. Hintergrund, dann je
+; gesetztem links-Bit ein Linienstueck von der Mitte zur Kante; an Enden,
+; Ecken und Kreuzungen ein Knotenpunkt, nicht auf gerader Bahn (5 =
+; rechts+links, 10 = oben+unten). Zielpunkt als dunkle Scheibe mit heller
+; Mitte, Kugel als graue Scheibe mit farbiger Mitte und Loch; das Loch ist
+; weiss, wenn die Kugel auf ihrem eigenen Ziel steht. Diese eine Routine malt
+; sowohl das ganze Feld als auch die Animationsbilder in push_dir.
 draw_point:
  mov [cs:dp],bl
  mov ax,bx
@@ -1640,6 +1745,11 @@ num_go:
  mov ax,PX
  jmp buf_draw
 
+; Seitenleiste: Level x von 80, die Kugeln des Levels als Farb- legende,
+; Zuege, Optimalzahl und eigener Rekord als Zahlenzeilen. Nach dem Gewinn
+; steht dort statt der Hilfe der Glueckwunsch, gegebenenfalls der
+; Optimal-Hinweis und wie es weitergeht; sonst die Hilfezeilen (LINE-Liste).
+; Zum Schluss immer das Pfeilfeld.
 paint_panel:
  mov al,[cs:c_text]
  call set_text_color
@@ -1757,6 +1867,11 @@ paint_panel:
  jmp draw_pad
 
 ; The arrow pad: four buttons in the colour of the track with arrows.
+; Pfeilfeld: Die vier gueltigen Zellen aus padmap als Quadrate in Bahnfarbe
+; malen, den Pfeil darin in Hintergrundfarbe aus acht Zeilen bzw. Spalten
+; zusammensetzen: SI ist die halbe Breite der laufenden Zeile, die Spitze
+; liegt 4 Pixel ueber der Mitte (Gestaltungswerte). Richtung entscheidet nur,
+; welche Koordinate fest und welche wachsend ist.
 draw_pad:
  xor si,si
 .cell:
@@ -1852,6 +1967,11 @@ draw_pad:
 ; ---------------------------------------------------------------- progress
 ; STATE\SARKWO.SAV: 'S','K', highest unlocked level, current level, then
 ; the fewest moves for every level (0 = not solved yet).
+; Fortschrittsdatei: Erst ins Hauptverzeichnis (Kern 76, AX=0), dann in STATE
+; wechseln; schlaegt das fehl, bleibt die Datei im Hauptverzeichnis.
+; load_progress prueft Kennung 'SK' und ob maxlevel/level im gueltigen Bereich
+; liegen, bevor es die Rekorde uebernimmt; eine fremde oder kaputte Datei wird
+; so ignoriert. save_progress schreibt denselben Aufbau immer komplett neu.
 goto_state:
  mov ax,0
  KCALL 76
